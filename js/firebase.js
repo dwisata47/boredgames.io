@@ -1,9 +1,9 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth,
   signInAnonymously,
   onAuthStateChanged
-} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getDatabase,
   ref,
@@ -11,11 +11,13 @@ import {
   set,
   update,
   remove,
+  push,
   onValue,
+  onChildAdded,
   onDisconnect,
   runTransaction,
   serverTimestamp
-} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
 
 const isReady = isFirebaseConfigured();
@@ -71,7 +73,9 @@ export {
   set,
   update,
   remove,
+  push,
   onValue,
+  onChildAdded,
   onDisconnect,
   runTransaction,
   serverTimestamp

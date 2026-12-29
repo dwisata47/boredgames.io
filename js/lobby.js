@@ -15,14 +15,20 @@ import {
 import {
   PLATFORM_TITLE,
   MIN_PLAYERS,
-  MAX_PLAYERS,
   AVATAR_COLORS,
-  GAMES
+  GAMES,
+  getGameById,
+  getGameMaxPlayers
 } from "./games-data.js";
+import {
+  mountCoupGame,
+  unmountCoupGame,
+  openHowToPlayModal
+} from "./coup-ui.js";
 
 const STORAGE_NAME_KEY = "meja_klasik_player_name";
 const STORAGE_MUTE_KEY = "meja_klasik_muted";
-const ROOM_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"; // A–Z penuh, termasuk O dan I
+const ROOM_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 // ==================== DOM REFS ====================
 const el = {
@@ -42,9 +48,11 @@ const el = {
   lobbyRoomCode: document.getElementById("lobby-room-code"),
   btnCopyCode: document.getElementById("btn-copy-code"),
   lobbyPlayerCount: document.getElementById("lobby-player-count"),
+  btnLobbyHowto: document.getElementById("btn-lobby-howto"),
   btnLeaveRoom: document.getElementById("btn-leave-room"),
   gameRoleHint: document.getElementById("game-role-hint"),
   dlcRoleHint: document.getElementById("dlc-role-hint"),
+  playersCapHint: document.getElementById("players-cap-hint"),
   gamesGrid: document.getElementById("games-grid"),
   dlcSection: document.getElementById("dlc-section"),
   dlcGrid: document.getElementById("dlc-grid"),
@@ -53,6 +61,8 @@ const el = {
   btnToggleReady: document.getElementById("btn-toggle-ready"),
   btnStartGame: document.getElementById("btn-start-game"),
 
+  coupRoot: document.getElementById("coup-root"),
+  genericPlayingPanel: document.getElementById("generic-playing-panel"),
   playingGameTitle: document.getElementById("playing-game-title"),
   playingDlcs: document.getElementById("playing-dlcs"),
   playingPlayersList: document.getElementById("playing-players-list"),
@@ -76,6 +86,7 @@ const state = {
   isLeaving: false,
   isTransferringHost: false,
   pendingKickUid: null,
+  activeMatchKey: null,
   unsubRoom: null,
   unsubConnected: null,
   isMuted: localStorage.getItem(STORAGE_MUTE_KEY) === "1"
@@ -153,10 +164,6 @@ function sortPlayers(playersObj) {
   });
 }
 
-function getGameById(gameId) {
-  return GAMES.find((g) => g.id === gameId && !g.comingSoon) || GAMES[0];
-}
-
 function mapFirebaseError(err) {
   const code = err?.code || "";
   if (err?.message === "FIREBASE_NOT_CONFIGURED") {
@@ -201,6 +208,8 @@ function cleanupRoomListeners() {
 
 function resetToHome(toastMsg = null, toastType = "info") {
   cleanupRoomListeners();
+  unmountCoupGame();
+  state.activeMatchKey = null;
   state.roomCode = null;
   state.roomData = null;
   state.hasJoinedSelf = false;
@@ -217,7 +226,6 @@ function attachRoomListeners(roomCode) {
   const playerRef = ref(db, `rooms/${roomCode}/players/${state.uid}`);
   const connectedRef = ref(db, ".info/connected");
 
-  // Pasang ulang onDisconnect saat koneksi pulih (berguna di Android)
   state.unsubConnected = onValue(connectedRef, (snap) => {
     if (snap.val() === true && state.roomCode === roomCode && !state.isLeaving) {
       onDisconnect(playerRef).remove().catch(() => {});
@@ -237,7 +245,6 @@ function attachRoomListeners(roomCode) {
       const data = snapshot.val();
       const players = data.players && typeof data.players === "object" ? data.players : {};
 
-      // Deteksi apakah pemain saat ini masih ada di room
       if (players[state.uid]) {
         state.hasJoinedSelf = true;
       } else if (state.hasJoinedSelf) {
@@ -247,7 +254,6 @@ function attachRoomListeners(roomCode) {
 
       state.roomData = data;
 
-      // Transfer host otomatis jika host terputus / keluar
       const sorted = sortPlayers(players);
       if (sorted.length > 0 && (!data.hostId || !players[data.hostId])) {
         attemptAutoHostTransfer(roomCode);
@@ -278,7 +284,7 @@ async function attemptAutoHostTransfer(roomCode) {
       return currentRoom;
     });
   } catch {
-    // Akan dicoba ulang pada update snapshot berikutnya
+    // Akan dicoba ulang pada snapshot berikutnya
   } finally {
     state.isTransferringHost = false;
   }
@@ -309,6 +315,7 @@ async function handleCreateRoom() {
     }
 
     const defaultGame = GAMES.find((g) => !g.comingSoon);
+    const maxPlayers = getGameMaxPlayers(defaultGame, {});
     const roomRef = ref(db, `rooms/${code}`);
     const playerRef = ref(db, `rooms/${code}/players/${state.uid}`);
 
@@ -316,7 +323,7 @@ async function handleCreateRoom() {
       hostId: state.uid,
       status: "lobby",
       selectedGame: defaultGame.id,
-      maxPlayers: MAX_PLAYERS,
+      maxPlayers,
       createdAt: serverTimestamp(),
       players: {
         [state.uid]: {
@@ -367,13 +374,14 @@ async function handleJoinRoom() {
     const room = roomSnap.val();
     const players = room.players && typeof room.players === "object" ? room.players : {};
     const alreadyInRoom = Boolean(players[state.uid]);
+    const roomMax = getGameMaxPlayers(getGameById(room.selectedGame), room.selectedDlcs);
 
     if (room.status !== "lobby" && !alreadyInRoom) {
       showToast("Game di room ini sudah dimulai.", "error");
       return;
     }
-    if (!alreadyInRoom && Object.keys(players).length >= MAX_PLAYERS) {
-      showToast("Room sudah penuh (maks 6 pemain).", "error");
+    if (!alreadyInRoom && Object.keys(players).length >= roomMax) {
+      showToast(`Room sudah penuh (maks ${roomMax} pemain).`, "error");
       return;
     }
 
@@ -422,11 +430,10 @@ async function handleLeaveRoom() {
       const remaining = sortPlayers(players).filter(([uid]) => uid !== state.uid);
 
       if (remaining.length === 0) {
+        await remove(ref(db, `gameSecrets/${code}`)).catch(() => {});
         await remove(roomRef);
       } else {
-        const updates = {
-          [`players/${state.uid}`]: null
-        };
+        const updates = { [`players/${state.uid}`]: null };
         if (data.hostId === state.uid) {
           updates.hostId = remaining[0][0];
         }
@@ -445,12 +452,20 @@ async function handleSelectGame(gameId) {
   if (!room || room.hostId !== state.uid) return;
   if (room.selectedGame === gameId) return;
 
+  const game = getGameById(gameId);
+  const nextMax = getGameMaxPlayers(game, {});
+  const playerCount = Object.keys(room.players || {}).length;
+  if (playerCount > nextMax) {
+    showToast(`Terlalu banyak pemain untuk game ini (maks ${nextMax}).`, "error");
+    return;
+  }
+
   const players = room.players || {};
   const updates = {
     selectedGame: gameId,
-    selectedDlcs: null
+    selectedDlcs: null,
+    maxPlayers: nextMax
   };
-  // Reset Ready semua pemain agar sepakat dengan game baru
   Object.keys(players).forEach((uid) => {
     updates[`players/${uid}/ready`] = false;
   });
@@ -467,14 +482,25 @@ async function handleToggleDlc(dlcId) {
   const room = state.roomData;
   if (!room || room.hostId !== state.uid) return;
 
-  const currentDlcs = room.selectedDlcs && typeof room.selectedDlcs === "object" ? room.selectedDlcs : {};
+  const currentDlcs = room.selectedDlcs && typeof room.selectedDlcs === "object" ? { ...room.selectedDlcs } : {};
   const nextVal = !currentDlcs[dlcId];
+  if (nextVal) currentDlcs[dlcId] = true;
+  else delete currentDlcs[dlcId];
+
+  const game = getGameById(room.selectedGame);
+  const nextMax = getGameMaxPlayers(game, currentDlcs);
   const players = room.players || {};
+  const playerCount = Object.keys(players).length;
+
+  if (playerCount > nextMax) {
+    showToast(`Pemain sedang ${playerCount} orang. Kick hingga maks ${nextMax} dulu sebelum mematikan DLC.`, "error");
+    return;
+  }
 
   const updates = {
-    [`selectedDlcs/${dlcId}`]: nextVal ? true : null
+    [`selectedDlcs/${dlcId}`]: nextVal ? true : null,
+    maxPlayers: nextMax
   };
-  // Reset Ready semua pemain saat DLC berubah
   Object.keys(players).forEach((uid) => {
     updates[`players/${uid}/ready`] = false;
   });
@@ -529,12 +555,17 @@ async function handleBackToLobby() {
   const room = state.roomData;
   if (!room || room.hostId !== state.uid) return;
 
-  const updates = { status: "lobby" };
+  const updates = {
+    status: "lobby",
+    game: null,
+    inbox: null
+  };
   Object.keys(room.players || {}).forEach((uid) => {
     updates[`players/${uid}/ready`] = false;
   });
 
   try {
+    await remove(ref(db, `gameSecrets/${state.roomCode}`)).catch(() => {});
     await update(ref(db, `rooms/${state.roomCode}`), updates);
   } catch (err) {
     showToast(mapFirebaseError(err), "error");
@@ -720,11 +751,40 @@ function renderRoomState() {
   const playersEntries = sortPlayers(room.players);
   const selectedGame = getGameById(room.selectedGame);
   const selectedDlcs = room.selectedDlcs && typeof room.selectedDlcs === "object" ? room.selectedDlcs : {};
+  const roomMax = getGameMaxPlayers(selectedGame, selectedDlcs);
 
   if (room.status === "playing") {
     showScreen(el.screenPlaying);
-    el.playingGameTitle.textContent = selectedGame.name;
 
+    if (selectedGame.id === "coup") {
+      el.genericPlayingPanel.classList.add("hidden");
+      el.coupRoot.classList.remove("hidden");
+
+      const hasExpansion = Boolean(selectedDlcs["coup-expansion"]);
+      const matchKey = `${state.roomCode}:${selectedGame.id}:${room.startedAt || "0"}`;
+      if (state.activeMatchKey !== matchKey) {
+        state.activeMatchKey = matchKey;
+        mountCoupGame({
+          container: el.coupRoot,
+          roomCode: state.roomCode,
+          uid: state.uid,
+          initialHostId: room.hostId,
+          playersEntries,
+          hasExpansion,
+          isMuted: () => state.isMuted,
+          onBackToLobby: handleBackToLobby,
+          onLeaveRoom: handleLeaveRoom
+        });
+      }
+      return;
+    }
+
+    unmountCoupGame();
+    state.activeMatchKey = null;
+    el.coupRoot.classList.add("hidden");
+    el.genericPlayingPanel.classList.remove("hidden");
+
+    el.playingGameTitle.textContent = selectedGame.name;
     el.playingDlcs.innerHTML = "";
     const activeDlcs = (selectedGame.dlcs || []).filter((d) => selectedDlcs[d.id]);
     if (activeDlcs.length > 0) {
@@ -756,14 +816,18 @@ function renderRoomState() {
     return;
   }
 
-  // Render Lobby
+  if (state.activeMatchKey) {
+    unmountCoupGame();
+    state.activeMatchKey = null;
+  }
+
   showScreen(el.screenLobby);
   el.lobbyRoomCode.textContent = state.roomCode || "----";
-  el.lobbyPlayerCount.textContent = `${playersEntries.length} / ${MAX_PLAYERS}`;
+  el.lobbyPlayerCount.textContent = `${playersEntries.length} / ${roomMax}`;
+  el.playersCapHint.textContent = `${MIN_PLAYERS}–${roomMax} Pemain`;
   el.gameRoleHint.textContent = isHost ? "Ketuk untuk memilih" : "Dipilih oleh Host";
   el.dlcRoleHint.textContent = isHost ? "Opsional • Ketuk aktifkan" : "Diatur oleh Host";
 
-  // Grid Game
   el.gamesGrid.innerHTML = "";
   GAMES.forEach((game) => {
     const isSelected = !game.comingSoon && game.id === selectedGame.id;
@@ -782,7 +846,6 @@ function renderRoomState() {
     );
   });
 
-  // Grid DLC
   const dlcs = selectedGame.dlcs || [];
   if (dlcs.length > 0) {
     el.dlcSection.classList.remove("hidden");
@@ -807,7 +870,6 @@ function renderRoomState() {
     el.dlcSection.classList.add("hidden");
   }
 
-  // Daftar Pemain
   el.playersList.innerHTML = "";
   playersEntries.forEach(([uid, player]) => {
     el.playersList.appendChild(
@@ -819,7 +881,6 @@ function renderRoomState() {
     );
   });
 
-  // Tombol Ready & Start
   const me = room.players?.[state.uid];
   const myReady = Boolean(me?.ready);
   el.btnToggleReady.textContent = myReady ? "Batal Ready" : "Ready";
@@ -847,7 +908,7 @@ function renderRoomState() {
   }
 }
 
-// ==================== INIT & EVENT BINDING ====================
+// ==================== INIT ====================
 function init() {
   el.brandTitleHome.textContent = PLATFORM_TITLE;
   document.title = `${PLATFORM_TITLE} — Lobi Board Game`;
@@ -860,7 +921,6 @@ function init() {
     el.configWarning.classList.remove("hidden");
   }
 
-  // Suara klik global untuk tombol dan kartu interaktif
   document.addEventListener("click", (e) => {
     const clickable = e.target.closest("button");
     if (clickable && !clickable.disabled && clickable.id !== "btn-mute") {
@@ -882,6 +942,7 @@ function init() {
   el.btnCreateRoom.addEventListener("click", handleCreateRoom);
   el.btnJoinRoom.addEventListener("click", handleJoinRoom);
   el.btnCopyCode.addEventListener("click", handleCopyCode);
+  el.btnLobbyHowto.addEventListener("click", () => openHowToPlayModal());
   el.btnLeaveRoom.addEventListener("click", handleLeaveRoom);
   el.btnLeaveFromGame.addEventListener("click", handleLeaveRoom);
   el.btnToggleReady.addEventListener("click", handleToggleReady);

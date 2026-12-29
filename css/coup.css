@@ -1,0 +1,862 @@
+.lobby-mini-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.coup-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+/* Latar meja permainan: assets/bg-coup.png (tanda hubung) */
+.coup-bg-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    url("../assets/bg-coup.png"),
+    radial-gradient(circle at center, rgba(35, 78, 53, 0.72) 0%, rgba(22, 12, 7, 0.92) 100%);
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+}
+
+.coup-content {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.coup-loading {
+  text-align: center;
+  padding: 28px 16px;
+  color: var(--brass-bright);
+  font-weight: 600;
+}
+
+/* Topbar */
+.coup-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 52px 9px 11px;
+}
+
+.coup-top-left,
+.coup-top-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.coup-room-tag {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+  letter-spacing: 0.05em;
+}
+
+.meta-cap-pill {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--parchment);
+}
+
+.timer-pill {
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.44);
+  border: 1px solid var(--brass-dim);
+  color: var(--parchment);
+  min-width: 34px;
+  text-align: center;
+}
+
+.timer-pill.urgent {
+  background: rgba(143, 45, 39, 0.9);
+  border-color: #f28f85;
+  color: #fff;
+}
+
+.coup-chip-btn {
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--wood-border);
+  background: rgba(28, 16, 10, 0.85);
+  color: var(--parchment);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Koin lingkaran 1:1 */
+.coin-icon-wrap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe38f, #b57b1b);
+  border: 1px solid #ffebb3;
+  overflow: hidden;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.coin-icon-wrap.tiny {
+  width: 14px;
+  height: 14px;
+}
+
+.coin-icon-wrap img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+
+.coin-fallback {
+  font-size: 0.55rem;
+  color: #5c3a06;
+  font-weight: 900;
+}
+
+/* Meja Tengah: Bank Koin, Deck, APBN */
+.table-center {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 11px;
+}
+
+.table-center.has-apbn {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.table-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 6px;
+  border-radius: 10px;
+  background: rgba(18, 10, 6, 0.5);
+  border: 1px solid rgba(212, 162, 76, 0.25);
+  min-width: 0;
+}
+
+.table-slot.apbn-slot {
+  border-color: rgba(242, 143, 133, 0.45);
+}
+
+.table-coin-visual {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe491, #a87114);
+  border: 2px solid #f7d98b;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.table-coin-visual img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+
+.table-coin-fb {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #4f3105;
+}
+
+.table-card-thumb {
+  position: relative;
+  width: 28px;
+  aspect-ratio: 5 / 7;
+  border-radius: 4px;
+  background: linear-gradient(150deg, #5d3720, #24130b);
+  border: 1px solid var(--brass-dim);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.table-card-thumb.apbn {
+  background: linear-gradient(150deg, #6e2620, #2a0f0c);
+  border-color: rgba(242, 143, 133, 0.6);
+}
+
+.table-card-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+
+.table-card-thumb span {
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: var(--brass-bright);
+}
+
+.table-slot-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.table-slot-label {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--parchment-muted);
+}
+
+.table-slot-val {
+  font-size: 0.84rem;
+  color: var(--brass-bright);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+/* Grid Lawan (kompak hingga 10 pemain) */
+.opp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 420px) {
+  .opp-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 660px) {
+  .opp-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.opp-card {
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: rgba(26, 15, 9, 0.9);
+  border: 1px solid rgba(138, 92, 53, 0.52);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.opp-card.is-turn {
+  border-color: var(--brass-bright);
+  box-shadow: 0 0 0 2px rgba(240, 202, 123, 0.36);
+}
+
+.opp-card.is-target {
+  border-color: #e07b72;
+  box-shadow: 0 0 0 2px rgba(224, 123, 114, 0.36);
+}
+
+.opp-card.is-dead {
+  opacity: 0.48;
+  filter: grayscale(0.55);
+}
+
+.opp-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.opp-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.62rem;
+  font-weight: 800;
+  border: 1px solid rgba(240, 202, 123, 0.5);
+  color: #fff;
+}
+
+.opp-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.opp-name {
+  font-size: 0.74rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coin-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.coin-tag.big {
+  font-size: 0.92rem;
+}
+
+.opp-party-row {
+  display: flex;
+}
+
+.party-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 3px;
+  border-radius: 999px;
+  background: var(--party-bg, #3f2414);
+  border: 1px solid var(--party-accent, var(--brass));
+  color: #fff8ed;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.party-chip.compact {
+  padding: 1px 6px 1px 2px;
+  font-size: 0.56rem;
+}
+
+.party-thumb {
+  position: relative;
+  width: 14px;
+  aspect-ratio: 5 / 7;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.35);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.party-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+
+.party-thumb-fb {
+  font-size: 0.44rem;
+}
+
+.opp-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mini-card {
+  position: relative;
+  width: 24px;
+  aspect-ratio: 5 / 7;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 0.5rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.mini-card img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+
+.mini-card.back {
+  background: linear-gradient(145deg, #5d3720, #2c170c);
+  border: 1px solid var(--brass-dim);
+  color: var(--brass-bright);
+}
+
+.mini-card.open {
+  background: rgba(143, 45, 39, 0.45);
+  border: 1px solid rgba(224, 123, 114, 0.65);
+  color: #ffe3e0;
+  width: 30px;
+}
+
+.mini-card.open span {
+  position: relative;
+  z-index: 2;
+  background: rgba(18, 8, 6, 0.72);
+  width: 100%;
+  font-size: 0.42rem;
+  padding: 1px 0;
+  align-self: end;
+}
+
+/* Banner Status */
+.coup-banner {
+  padding: 9px 11px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.35;
+  background: rgba(24, 14, 9, 0.9);
+  border: 1px solid var(--wood-border);
+  color: var(--parchment);
+}
+
+.coup-banner.highlight {
+  border-color: var(--brass-bright);
+  background: rgba(68, 42, 17, 0.94);
+  color: var(--brass-bright);
+}
+
+/* Panel Pemain */
+.me-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+.me-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.me-identity,
+.me-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.tag-crimson {
+  background: rgba(143, 45, 39, 0.45);
+  color: #ffd3cf;
+  border: 1px solid rgba(224, 123, 114, 0.65);
+}
+
+/* Kartu Besar rasio 5:7 */
+.my-hand-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.card-btn-wrap {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  flex: 1 1 112px;
+  max-width: 146px;
+  touch-action: manipulation;
+}
+
+.card-btn-wrap:disabled {
+  cursor: default;
+}
+
+.coup-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 2px solid var(--card-accent, var(--brass));
+  background: linear-gradient(160deg, var(--card-bg, #3f2414) 0%, #160c07 100%);
+  color: #fff6e6;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 7px;
+  text-align: center;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.coup-card.card-back-face {
+  --card-bg: #4c2d19;
+  --card-accent: #d4a24c;
+}
+
+.coup-card.selectable {
+  box-shadow: 0 0 0 2px var(--brass-bright), 0 8px 18px rgba(0, 0, 0, 0.5);
+}
+
+.coup-card.selectable:active {
+  transform: scale(0.96);
+}
+
+.coup-card.selected {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px var(--brass-bright);
+  transform: translateY(-4px);
+}
+
+.coup-card.dead {
+  opacity: 0.48;
+  filter: grayscale(0.75);
+}
+
+.coup-card-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.coup-card-art {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+.coup-card-icon {
+  font-size: 1.9rem;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+}
+
+.coup-card-body {
+  position: relative;
+  z-index: 1;
+  background: rgba(16, 9, 5, 0.8);
+  border-radius: 7px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.coup-card-name {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.78rem;
+  color: var(--card-accent, var(--brass-bright));
+}
+
+.coup-card-desc {
+  font-size: 0.6rem;
+  line-height: 1.22;
+  color: #f3e4cb;
+}
+
+.coup-card-block {
+  font-size: 0.58rem;
+  color: #b7d7ff;
+  font-weight: 700;
+}
+
+.coup-card-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  background: var(--brass-bright);
+  color: #241309;
+  font-size: 0.58rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
+.coup-dead-stamp {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #ffdad5;
+  letter-spacing: 0.1em;
+  background: rgba(60, 12, 10, 0.52);
+}
+
+/* Tombol Aksi */
+.actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+@media (min-width: 560px) {
+  .actions-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.act-btn {
+  min-height: 46px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--wood-border);
+  background: rgba(34, 20, 12, 0.92);
+  color: var(--parchment);
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.act-btn strong {
+  font-size: 0.8rem;
+}
+
+.act-btn span {
+  font-size: 0.65rem;
+  color: var(--parchment-muted);
+}
+
+.act-btn.gold-edge {
+  border-color: var(--brass-bright);
+  background: rgba(94, 62, 20, 0.65);
+}
+
+.act-btn.role-edge {
+  border-color: rgba(114, 183, 242, 0.45);
+}
+
+.act-btn.exp-edge {
+  border-color: rgba(242, 143, 133, 0.5);
+}
+
+.act-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.act-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.response-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.response-row .btn {
+  flex: 1 1 130px;
+}
+
+.subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.subpanel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.target-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hint-small {
+  margin: 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--parchment-muted);
+}
+
+.hint-small.alert-text {
+  color: var(--brass-bright);
+  font-weight: 700;
+}
+
+.gameover-box {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gameover-box h3 {
+  margin: 0;
+  font-family: "Cinzel", Georgia, serif;
+  color: var(--brass-bright);
+  font-size: 1.2rem;
+}
+
+/* Riwayat Aksi */
+.coup-log-panel {
+  padding: 12px;
+}
+
+.coup-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.76rem;
+  color: var(--parchment-muted);
+}
+
+.coup-log-list li {
+  border-bottom: 1px solid rgba(255, 224, 178, 0.08);
+  padding-bottom: 4px;
+}
+
+/* Modal How To Play */
+.howto-card {
+  width: 100%;
+  max-width: 440px;
+  max-height: 84dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  text-align: left;
+}
+
+.howto-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.howto-tab {
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--wood-border);
+  background: rgba(24, 13, 8, 0.7);
+  color: var(--parchment-muted);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.howto-tab.active {
+  background: var(--brass);
+  color: #241309;
+  border-color: var(--brass-bright);
+}
+
+.howto-body {
+  overflow-y: auto;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: var(--parchment);
+  padding-right: 4px;
+}
+
+.howto-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.howto-roles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.howto-role-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(18, 10, 6, 0.55);
+  border: 1px solid rgba(138, 92, 53, 0.4);
+}
+
+.howto-role-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--brass);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 1rem;
+}
+
+.howto-role-item p {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: var(--parchment-muted);
+}
+
+.howto-role-item small {
+  color: var(--brass-bright);
+  font-weight: 600;
+}

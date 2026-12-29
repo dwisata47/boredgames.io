@@ -11,6 +11,7 @@
     rel="stylesheet"
   />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/coup.css" />
 </head>
 <body>
   <div class="bg-layer" aria-hidden="true"></div>
@@ -84,7 +85,10 @@
         </div>
         <div class="topbar-actions">
           <span id="lobby-player-count" class="count-pill">0 / 6</span>
-          <button id="btn-leave-room" class="btn btn-mini btn-crimson-outline" type="button">Keluar</button>
+          <div class="lobby-mini-row">
+            <button id="btn-lobby-howto" class="btn btn-mini" type="button">? Panduan</button>
+            <button id="btn-leave-room" class="btn btn-mini btn-crimson-outline" type="button">Keluar</button>
+          </div>
         </div>
       </header>
 
@@ -110,12 +114,12 @@
       <div class="wood-panel section-card">
         <div class="section-head">
           <h2>Daftar Pemain</h2>
-          <span class="role-hint">2–6 Pemain</span>
+          <span id="players-cap-hint" class="role-hint">2–6 Pemain</span>
         </div>
         <ul id="players-list" class="players-list"></ul>
       </div>
 
-      <!-- Sticky Bottom Action Bar (nyaman untuk jempol Android) -->
+      <!-- Sticky Bottom Action Bar -->
       <footer class="lobby-bottom-bar">
         <div class="bottom-bar-inner">
           <p id="lobby-status-hint" class="status-hint">Menunggu pemain lain...</p>
@@ -127,19 +131,16 @@
       </footer>
     </section>
 
-    <!-- ==================== SCREEN 3: PLACEHOLDER PERMAINAN ==================== -->
+    <!-- ==================== SCREEN 3: PERMAINAN ==================== -->
     <section id="screen-playing" class="screen">
-      <div class="wood-panel playing-panel">
+      <div id="coup-root" class="hidden"></div>
+
+      <div id="generic-playing-panel" class="wood-panel playing-panel">
         <span class="brand-kicker">PERMAINAN DIMULAI</span>
-        <h2 id="playing-game-title" class="playing-title">Coup</h2>
+        <h2 id="playing-game-title" class="playing-title">Game</h2>
         <div id="playing-dlcs" class="dlc-badges"></div>
-
-        <p class="playing-note">
-          Lobi berhasil tersinkron! Modul gameplay untuk game ini akan dihubungkan pada tahap berikutnya.
-        </p>
-
+        <p class="playing-note">Modul gameplay untuk game ini belum tersedia.</p>
         <ul id="playing-players-list" class="players-list compact"></ul>
-
         <div class="playing-actions">
           <button id="btn-back-to-lobby" class="btn btn-gold hidden" type="button">Kembali ke Lobi</button>
           <button id="btn-leave-from-game" class="btn btn-crimson-outline" type="button">Keluar Room</button>
