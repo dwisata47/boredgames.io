@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Meja Klasik — Lobi Board Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="bg-layer" aria-hidden="true"></div>
+  <div class="bg-vignette" aria-hidden="true"></div>
+
+  <!-- Tombol Mute SFX -->
+  <button id="btn-mute" class="btn-icon floating-mute" type="button" aria-label="Matikan atau nyalakan suara">
+    🔊
+  </button>
+
+  <main class="app-shell">
+    <!-- ==================== SCREEN 1: MASUK (NAMA + CREATE / JOIN) ==================== -->
+    <section id="screen-home" class="screen active">
+      <header class="brand-header">
+        <span class="brand-kicker">RUANG PERMAINAN</span>
+        <h1 id="brand-title-home" class="brand-title">MEJA KLASIK</h1>
+        <p class="brand-subtitle">Kumpul, siapkan strategi, dan mulai permainan papan bersama teman.</p>
+      </header>
+
+      <div id="config-warning" class="alert-banner hidden" role="alert">
+        Firebase belum dikonfigurasi. Isi file <code>js/firebase-config.js</code> terlebih dahulu agar fitur multiplayer aktif.
+      </div>
+
+      <div class="wood-panel home-panel">
+        <div class="field-group">
+          <label for="input-name" class="field-label">Nama Pemain</label>
+          <input
+            id="input-name"
+            class="wood-input"
+            type="text"
+            maxlength="16"
+            placeholder="Masukkan namamu..."
+            autocomplete="nickname"
+          />
+        </div>
+
+        <button id="btn-create-room" class="btn btn-gold btn-block" type="button">
+          Create Room Baru
+        </button>
+
+        <div class="divider"><span>atau gabung room</span></div>
+
+        <div class="join-row">
+          <input
+            id="input-room-code"
+            class="wood-input code-input"
+            type="text"
+            maxlength="4"
+            placeholder="ABCD"
+            autocapitalize="characters"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Kode Room 4 huruf"
+          />
+          <button id="btn-join-room" class="btn btn-felt" type="button">
+            Join Room
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 2: LOBI ROOM ==================== -->
+    <section id="screen-lobby" class="screen">
+      <header class="wood-panel lobby-topbar">
+        <div class="room-code-box">
+          <span class="meta-label">Kode Room</span>
+          <div class="room-code-line">
+            <strong id="lobby-room-code" class="room-code-text">----</strong>
+            <button id="btn-copy-code" class="btn btn-mini" type="button">Salin</button>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span id="lobby-player-count" class="count-pill">0 / 6</span>
+          <button id="btn-leave-room" class="btn btn-mini btn-crimson-outline" type="button">Keluar</button>
+        </div>
+      </header>
+
+      <!-- Pilih Board Game -->
+      <div class="wood-panel section-card">
+        <div class="section-head">
+          <h2>Pilih Board Game</h2>
+          <span id="game-role-hint" class="role-hint">Hanya Host</span>
+        </div>
+        <div id="games-grid" class="cover-grid"></div>
+      </div>
+
+      <!-- Pilih DLC -->
+      <div id="dlc-section" class="wood-panel section-card hidden">
+        <div class="section-head">
+          <h2>Ekspansi / DLC</h2>
+          <span id="dlc-role-hint" class="role-hint">Opsional</span>
+        </div>
+        <div id="dlc-grid" class="cover-grid"></div>
+      </div>
+
+      <!-- Daftar Pemain -->
+      <div class="wood-panel section-card">
+        <div class="section-head">
+          <h2>Daftar Pemain</h2>
+          <span class="role-hint">2–6 Pemain</span>
+        </div>
+        <ul id="players-list" class="players-list"></ul>
+      </div>
+
+      <!-- Sticky Bottom Action Bar (nyaman untuk jempol Android) -->
+      <footer class="lobby-bottom-bar">
+        <div class="bottom-bar-inner">
+          <p id="lobby-status-hint" class="status-hint">Menunggu pemain lain...</p>
+          <div class="bottom-buttons">
+            <button id="btn-toggle-ready" class="btn btn-felt" type="button">Ready</button>
+            <button id="btn-start-game" class="btn btn-gold hidden" type="button" disabled>Start Game</button>
+          </div>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ==================== SCREEN 3: PLACEHOLDER PERMAINAN ==================== -->
+    <section id="screen-playing" class="screen">
+      <div class="wood-panel playing-panel">
+        <span class="brand-kicker">PERMAINAN DIMULAI</span>
+        <h2 id="playing-game-title" class="playing-title">Coup</h2>
+        <div id="playing-dlcs" class="dlc-badges"></div>
+
+        <p class="playing-note">
+          Lobi berhasil tersinkron! Modul gameplay untuk game ini akan dihubungkan pada tahap berikutnya.
+        </p>
+
+        <ul id="playing-players-list" class="players-list compact"></ul>
+
+        <div class="playing-actions">
+          <button id="btn-back-to-lobby" class="btn btn-gold hidden" type="button">Kembali ke Lobi</button>
+          <button id="btn-leave-from-game" class="btn btn-crimson-outline" type="button">Keluar Room</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Konfirmasi Kick -->
+  <div id="kick-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="kick-modal-title">
+    <div class="wood-panel modal-card">
+      <h3 id="kick-modal-title">Keluarkan Pemain?</h3>
+      <p id="kick-modal-text">Pemain ini akan dikeluarkan dari room.</p>
+      <div class="modal-actions">
+        <button id="btn-kick-cancel" class="btn btn-ghost" type="button">Batal</button>
+        <button id="btn-kick-confirm" class="btn btn-crimson" type="button">Kick</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="js/lobby.js"></script>
+</body>
+</html>
