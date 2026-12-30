@@ -1,4 +1,18 @@
-export const PLATFORM_TITLE = "MEJA KLASIK";
+// GANTI NAMA: ubah teks di sebelah KANAN saja.
+export const GANTI_NAMA = {
+  "Coup": "Coup",
+  "Admin": "Admin",
+  "Agen": "Agen",
+  "Mafia": "Mafia",
+  "Ambatukam": "Ambatukam",
+  "Limbat": "Limbat",
+  "Cepu": "Cepu",
+  "PDI": "PDI",
+  "GERINDA": "GERINDA",
+  "APBN": "APBN"
+};
+
+export const PLATFORM_TITLE = "BORED GAMES";
 export const MIN_PLAYERS = 2;
 
 export const AVATAR_COLORS = [

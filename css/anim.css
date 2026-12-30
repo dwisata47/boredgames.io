@@ -1,0 +1,26 @@
+.lang-select{position:fixed;top:calc(62px + env(safe-area-inset-top));right:12px;z-index:40;width:58px;height:32px;border-radius:999px;border:1px solid var(--brass-dim);background:rgba(34,20,12,.85);color:#fff;text-align:center}
+
+/* Versi HP (opsional): tampil kalau filenya ada */
+@media (orientation:portrait){
+  .bg-layer::after,.coup-bg-overlay::after{content:"";position:absolute;inset:0;background:center/cover no-repeat}
+  .bg-layer::after{background-image:url("../assets/bg_lobi_hp.png")}
+  .coup-bg-overlay::after{background-image:url("../assets/bg-coup_hp.png")}
+}
+
+@media (prefers-reduced-motion:no-preference){
+  .screen.active{animation:fx-in .4s ease both}
+  .brand-title{animation:fx-title .8s cubic-bezier(.2,1.4,.4,1) both}
+  .btn,.cover-card,.coup-card,.coup-chip-btn{transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+  .btn:not(:disabled):active,.coup-chip-btn:active{transform:scale(.94)}
+  .cover-card:not(:disabled):hover,.coup-card:hover{transform:translateY(-6px);filter:brightness(1.1)}
+  .cover-card.selected{animation:fx-glow 2.2s ease-in-out infinite}
+  #btn-start-game:not(:disabled){animation:fx-glow 1.4s ease-in-out infinite}
+  .toast,#kick-modal .modal-card,#howto-modal .modal-card,#howto-modal .howto-card{animation:fx-title .35s ease both}
+  .fx-deal{animation:fx-deal .45s cubic-bezier(.2,.9,.3,1.2) backwards}
+  .fx-pop{display:inline-block;animation:fx-pop .5s ease}
+}
+@keyframes fx-in{from{opacity:0}}
+@keyframes fx-title{from{opacity:0;transform:translateY(14px) scale(.95)}}
+@keyframes fx-glow{50%{box-shadow:0 0 22px 4px rgba(255,208,110,.65)}}
+@keyframes fx-deal{from{opacity:0;transform:translateY(-40px) rotate(-9deg) scale(.85)}}
+@keyframes fx-pop{40%{transform:scale(1.45);color:#ffe08c}}
