@@ -761,7 +761,7 @@ function renderRoomState() {
       el.coupRoot.classList.remove("hidden");
 
       const hasExpansion = Boolean(selectedDlcs["coup-expansion"]);
-      const matchKey = `${state.roomCode}:${selectedGame.id}:${room.startedAt || "0"}`;
+      const matchKey = `${state.roomCode}:${selectedGame.id}`;
       if (state.activeMatchKey !== matchKey) {
         state.activeMatchKey = matchKey;
         mountCoupGame({

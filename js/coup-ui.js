@@ -28,12 +28,33 @@ import {
   toArray
 } from "./coup-engine.js";
 
+// Simpan URL aset yang belum ada supaya tidak spam 404 tiap render
+const missingAssets = new Set();
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function assetImg(src, alt, className = "") {
+  if (!src || missingAssets.has(src)) return "";
+  return `<img class="${className}" data-asset-src="${src}" src="${src}" alt="${escapeHtml(alt)}" decoding="async" />`;
+}
+
+function bindMissingAssetGuards(container) {
+  container.querySelectorAll("img[data-asset-src]").forEach((img) => {
+    img.addEventListener(
+      "error",
+      () => {
+        missingAssets.add(img.dataset.assetSrc);
+        img.remove();
+      },
+      { once: true }
+    );
+  });
 }
 
 function getInitials(name) {
@@ -44,7 +65,18 @@ function getInitials(name) {
 }
 
 function coinImg(sizeClass = "") {
-  return `<span class="coin-icon-wrap ${sizeClass}"><img src="${COUP_ASSETS.coin}" alt="koin" onerror="this.remove()" /><span class="coin-fallback">●</span></span>`;
+  return `<span class="coin-icon-wrap ${sizeClass}">${assetImg(COUP_ASSETS.coin, "koin")}<span class="coin-fallback">●</span></span>`;
+}
+
+function formatFirebaseError(err) {
+  const code = String(err?.code || err?.message || "");
+  if (code.includes("PERMISSION_DENIED") || code.includes("permission-denied")) {
+    return "Akses ditolak (PERMISSION_DENIED). Pastikan Security Rules terbaru (termasuk node gameSecrets & inbox sejajar dengan rooms) sudah di-Publish di Firebase Console.";
+  }
+  if (code.includes("offline") || code.includes("network")) {
+    return "Koneksi terputus dari Firebase. Cek sinyal internet lalu coba lagi.";
+  }
+  return `Error Firebase: ${code || "tidak diketahui"}.`;
 }
 
 // ==================== HOW TO PLAY MODAL ====================
@@ -168,6 +200,7 @@ let ctx = null;
 export function unmountCoupGame() {
   if (!ctx) return;
   if (ctx.tickTimer) clearInterval(ctx.tickTimer);
+  if (ctx.bootTimer) clearTimeout(ctx.bootTimer);
   ctx.unsubs.forEach((fn) => {
     try {
       fn();
@@ -216,11 +249,29 @@ export function mountCoupGame({
     showMenu: false,
     hostDisconnected: false,
     lastPhase: null,
+    lastRenderKey: null,
     unsubs: [],
-    tickTimer: null
+    tickTimer: null,
+    bootTimer: null
   };
 
   renderSkeleton();
+  showBootStatus(
+    ctx.isHost
+      ? "Mengocok deck dan membagikan kartu..."
+      : "Menunggu Host menyiapkan meja..."
+  );
+
+  // Jaga-jaga kalau lebih dari 10 detik belum masuk ke meja
+  ctx.bootTimer = setTimeout(() => {
+    if (!ctx || ctx.game) return;
+    showBootError(
+      ctx.isHost
+        ? "Terlalu lama terhubung ke Firebase. Cek koneksi internet atau pastikan Security Rules (gameSecrets & inbox) sudah di-Publish."
+        : "Belum menerima data meja dari Host. Pastikan Security Rules Firebase sudah diperbarui dan Host masih aktif."
+    );
+  }, 10000);
+
   attachListeners();
 
   if (ctx.isHost) {
@@ -233,11 +284,59 @@ function renderSkeleton() {
   ctx.container.innerHTML = `
     <div class="coup-shell">
       <div class="coup-bg-overlay" aria-hidden="true"></div>
-      <div id="coup-content" class="coup-content">
-        <div class="wood-panel coup-loading">Menyiapkan meja permainan...</div>
+      <div id="coup-content" class="coup-content"></div>
+    </div>
+  `;
+}
+
+function showBootStatus(message) {
+  if (!ctx || ctx.game) return;
+  const content = ctx.container.querySelector("#coup-content");
+  if (!content) return;
+  content.innerHTML = `
+    <div class="wood-panel coup-loading">
+      <strong style="display:block; margin-bottom:6px;">Menyiapkan meja permainan...</strong>
+      <p class="hint-small">${escapeHtml(message)}</p>
+      <div class="playing-actions" style="margin-top:14px;">
+        ${ctx.isHost ? `<button id="btn-boot-lobby" class="btn btn-ghost" type="button">Kembali ke Lobi</button>` : ""}
+        <button id="btn-boot-leave" class="btn btn-crimson-outline" type="button">Keluar Room</button>
       </div>
     </div>
   `;
+  const btnLobby = content.querySelector("#btn-boot-lobby");
+  if (btnLobby) btnLobby.addEventListener("click", () => ctx.onBackToLobby());
+  const btnLeave = content.querySelector("#btn-boot-leave");
+  if (btnLeave) btnLeave.addEventListener("click", () => ctx.onLeaveRoom());
+}
+
+function showBootError(message) {
+  if (!ctx || ctx.game) return;
+  const content = ctx.container.querySelector("#coup-content");
+  if (!content) return;
+  content.innerHTML = `
+    <div class="wood-panel coup-loading">
+      <strong style="display:block; margin-bottom:6px; color:#ff9b8e;">Gagal Menyiapkan Meja</strong>
+      <p class="hint-small">${escapeHtml(message)}</p>
+      <div class="playing-actions" style="margin-top:14px;">
+        ${ctx.isHost ? `<button id="btn-boot-retry" class="btn btn-gold" type="button">Coba Lagi</button>` : ""}
+        ${ctx.isHost ? `<button id="btn-boot-lobby" class="btn btn-ghost" type="button">Kembali ke Lobi</button>` : ""}
+        <button id="btn-boot-leave" class="btn btn-crimson-outline" type="button">Keluar Room</button>
+      </div>
+    </div>
+  `;
+  const btnRetry = content.querySelector("#btn-boot-retry");
+  if (btnRetry) btnRetry.addEventListener("click", () => bootstrapHostMatch(false));
+  const btnLobby = content.querySelector("#btn-boot-lobby");
+  if (btnLobby) btnLobby.addEventListener("click", () => ctx.onBackToLobby());
+  const btnLeave = content.querySelector("#btn-boot-leave");
+  if (btnLeave) btnLeave.addEventListener("click", () => ctx.onLeaveRoom());
+}
+
+function clearBootTimer() {
+  if (ctx?.bootTimer) {
+    clearTimeout(ctx.bootTimer);
+    ctx.bootTimer = null;
+  }
 }
 
 function attachListeners() {
@@ -258,32 +357,48 @@ function attachListeners() {
   );
 
   ctx.unsubs.push(
-    onValue(gameRef, (snap) => {
-      if (!ctx || !snap.exists()) return;
-      const nextGame = snap.val();
-      const prevPhase = ctx.lastPhase;
-      ctx.game = nextGame;
-      ctx.lastPhase = nextGame.phase;
+    onValue(
+      gameRef,
+      (snap) => {
+        if (!ctx || !snap.exists()) return;
+        clearBootTimer();
+        const nextGame = snap.val();
+        const prevPhase = ctx.lastPhase;
+        ctx.game = nextGame;
+        ctx.lastPhase = nextGame.phase;
 
-      if (prevPhase && prevPhase !== nextGame.phase) {
-        ctx.selectedTargetAction = null;
-        if (nextGame.phase === "exchange_choose") ctx.exchangeSelected = [];
+        if (prevPhase && prevPhase !== nextGame.phase) {
+          ctx.selectedTargetAction = null;
+          if (nextGame.phase === "exchange_choose") ctx.exchangeSelected = [];
+        }
+        renderGame();
+      },
+      (err) => {
+        clearBootTimer();
+        showBootError(formatFirebaseError(err));
       }
-      renderGame();
-    })
+    )
   );
 
   ctx.unsubs.push(
-    onValue(privateRef, (snap) => {
-      if (!ctx) return;
-      const data = snap.val() || {};
-      ctx.myPrivate = {
-        hand: toArray(data.hand),
-        exchangePool: data.exchangePool ? toArray(data.exchangePool) : null,
-        examineCard: data.examineCard || null
-      };
-      renderGame();
-    })
+    onValue(
+      privateRef,
+      (snap) => {
+        if (!ctx) return;
+        const data = snap.val() || {};
+        ctx.myPrivate = {
+          hand: toArray(data.hand),
+          exchangePool: data.exchangePool ? toArray(data.exchangePool) : null,
+          examineCard: data.examineCard || null
+        };
+        if (ctx.game) renderGame();
+      },
+      (err) => {
+        if (!ctx || ctx.game) return;
+        clearBootTimer();
+        showBootError(formatFirebaseError(err));
+      }
+    )
   );
 
   if (ctx.isHost) {
@@ -315,42 +430,70 @@ function attachListeners() {
 }
 
 async function bootstrapHostMatch(forceRematch) {
-  if (!ctx || !ctx.isHost) return;
-  try {
-    const gameSnap = await get(ref(db, `rooms/${ctx.roomCode}/game`));
-    if (!forceRematch && gameSnap.exists()) {
-      const [deckSnap, privSnap] = await Promise.all([
-        get(ref(db, `gameSecrets/${ctx.roomCode}/deck`)),
-        get(ref(db, `gameSecrets/${ctx.roomCode}/private`))
-      ]);
-      ctx.hostState = {
-        game: gameSnap.val(),
-        deck: toArray(deckSnap.val()),
-        privateMap: privSnap.val() || {}
-      };
-      return;
-    }
+  const runCtx = ctx;
+  if (!runCtx || !runCtx.isHost) return;
 
-    let entries = ctx.playersEntries;
-    if (forceRematch) {
-      const pSnap = await get(ref(db, `rooms/${ctx.roomCode}/players`));
-      if (pSnap.exists()) {
-        entries = Object.entries(pSnap.val()).sort((a, b) => (Number(a[1]?.joinedAt) || 0) - (Number(b[1]?.joinedAt) || 0));
+  if (!forceRematch && !runCtx.game) {
+    showBootStatus("Menghubungkan ke database...");
+  }
+
+  try {
+    if (!forceRematch) {
+      const gameSnap = await get(ref(db, `rooms/${runCtx.roomCode}/game`));
+      if (runCtx !== ctx) return;
+      if (gameSnap.exists()) {
+        const [deckSnap, privSnap] = await Promise.all([
+          get(ref(db, `gameSecrets/${runCtx.roomCode}/deck`)),
+          get(ref(db, `gameSecrets/${runCtx.roomCode}/private`))
+        ]);
+        if (runCtx !== ctx) return;
+        runCtx.hostState = {
+          game: gameSnap.val(),
+          deck: toArray(deckSnap.val()),
+          privateMap: privSnap.val() || {}
+        };
+        runCtx.game = runCtx.hostState.game;
+        clearBootTimer();
+        renderGame(true);
+        return;
       }
     }
+
+    let entries = runCtx.playersEntries;
+    if (forceRematch) {
+      const pSnap = await get(ref(db, `rooms/${runCtx.roomCode}/players`));
+      if (runCtx !== ctx) return;
+      if (pSnap.exists()) {
+        entries = Object.entries(pSnap.val()).sort(
+          (a, b) => (Number(a[1]?.joinedAt) || 0) - (Number(b[1]?.joinedAt) || 0)
+        );
+      }
+    }
+
+    if (!runCtx.game) showBootStatus("Menyimpan deck & kartu pemain...");
 
     const { game, deck, privateMap } = createInitialGameState({
       matchId: `${Date.now()}`,
       playersEntries: entries,
-      hasExpansion: ctx.hasExpansion
+      hasExpansion: runCtx.hasExpansion
     });
 
-    ctx.hostState = { game, deck, privateMap };
-    await remove(ref(db, `rooms/${ctx.roomCode}/inbox`)).catch(() => {});
-    await set(ref(db, `gameSecrets/${ctx.roomCode}`), { deck, private: privateMap });
-    await set(ref(db, `rooms/${ctx.roomCode}/game`), game);
+    runCtx.hostState = { game, deck, privateMap };
+    runCtx.processedMsgIds.clear();
+    runCtx.lastRenderKey = null;
+
+    await Promise.all([
+      set(ref(db, `gameSecrets/${runCtx.roomCode}`), { deck, private: privateMap }),
+      forceRematch ? remove(ref(db, `rooms/${runCtx.roomCode}/inbox`)).catch(() => {}) : Promise.resolve()
+    ]);
+    if (runCtx !== ctx) return;
+
+    await set(ref(db, `rooms/${runCtx.roomCode}/game`), game);
   } catch (err) {
+    if (runCtx !== ctx) return;
+    clearBootTimer();
     console.error("Gagal memulai Coup:", err);
+    showBootError(formatFirebaseError(err));
   }
 }
 
@@ -373,7 +516,7 @@ async function persistHostState(dirtyPrivateUids, deckDirty) {
     );
   });
 
-  await Promise.all(writes);
+  if (writes.length > 0) await Promise.all(writes);
   await set(ref(db, `rooms/${ctx.roomCode}/game`), ctx.hostState.game);
 }
 
@@ -450,7 +593,7 @@ function buildRoleCardHTML(roleId, { selectable = false, selected = false, dead 
 
   return `
     <div class="${classes.join(" ")}" style="--card-bg:${info.color}; --card-accent:${info.accent};">
-      ${info.image ? `<img class="coup-card-img" src="${info.image}" alt="${escapeHtml(info.name)}" onerror="this.remove()" />` : ""}
+      ${assetImg(info.image, info.name, "coup-card-img")}
       <div class="coup-card-art">
         <span class="coup-card-icon">${info.icon}</span>
       </div>
@@ -468,7 +611,7 @@ function buildRoleCardHTML(roleId, { selectable = false, selected = false, dead 
 function buildBackCardHTML(label = "", selectable = false) {
   return `
     <div class="coup-card card-back-face ${selectable ? "selectable" : ""}">
-      <img class="coup-card-img" src="${COUP_ASSETS.cardBack}" alt="Kartu tertutup" onerror="this.remove()" />
+      ${assetImg(COUP_ASSETS.cardBack, "Kartu tertutup", "coup-card-img")}
       <div class="coup-card-art"><span class="coup-card-icon">?</span></div>
       ${label ? `<div class="coup-card-body"><strong class="coup-card-name">${escapeHtml(label)}</strong></div>` : ""}
     </div>
@@ -481,7 +624,7 @@ function buildPartyBadgeHTML(partyId, compact = false) {
   return `
     <span class="party-chip ${compact ? "compact" : ""}" style="--party-bg:${p.color}; --party-accent:${p.accent};" title="${escapeHtml(p.name)}">
       <span class="party-thumb">
-        <img src="${p.image}" alt="${escapeHtml(p.name)}" onerror="this.remove()" />
+        ${assetImg(p.image, p.name)}
         <span class="party-thumb-fb">${escapeHtml(p.shortName.slice(0, 2))}</span>
       </span>
       <span class="party-text">${escapeHtml(compact ? p.shortName : p.name)}</span>
@@ -553,18 +696,29 @@ function getBannerText(game) {
   return "";
 }
 
-function renderGame() {
+function renderGame(force = false) {
   if (!ctx || !ctx.game) return;
   const root = ctx.container.querySelector("#coup-content");
   if (!root) return;
 
   const game = ctx.game;
+  const renderKey = JSON.stringify({
+    game,
+    priv: ctx.myPrivate,
+    sel: ctx.selectedTargetAction,
+    ex: ctx.exchangeSelected,
+    log: ctx.showLog,
+    menu: ctx.showMenu,
+    hd: ctx.hostDisconnected
+  });
+  if (!force && renderKey === ctx.lastRenderKey) return;
+  ctx.lastRenderKey = renderKey;
+
   const order = toArray(game.order);
   const me = game.players[ctx.uid];
   const opponents = order.filter((id) => id !== ctx.uid);
   const logs = toArray(game.logs).slice().reverse();
 
-  // Topbar
   const topbarHTML = `
     <div class="wood-panel coup-topbar">
       <div class="coup-top-left">
@@ -584,12 +738,11 @@ function renderGame() {
     ? `<div class="alert-banner">Host awal terputus dari pertandingan. Kembali ke lobi untuk mulai ulang.</div>`
     : "";
 
-  // Area Meja Tengah (terlihat semua pemain): Bank Koin, Deck Kartu, APBN
   const centerTableHTML = `
     <div class="wood-panel table-center ${game.expansion ? "has-apbn" : ""}">
       <div class="table-slot">
         <div class="table-coin-visual">
-          <img src="${COUP_ASSETS.coin}" alt="Bank Koin" onerror="this.remove()" />
+          ${assetImg(COUP_ASSETS.coin, "Bank Koin")}
           <span class="table-coin-fb">Rp</span>
         </div>
         <div class="table-slot-text">
@@ -600,7 +753,7 @@ function renderGame() {
 
       <div class="table-slot">
         <div class="table-card-thumb">
-          <img src="${COUP_ASSETS.cardBack}" alt="Deck Kartu" onerror="this.remove()" />
+          ${assetImg(COUP_ASSETS.cardBack, "Deck Kartu")}
           <span>${Number(game.deckCount) || 0}</span>
         </div>
         <div class="table-slot-text">
@@ -614,7 +767,7 @@ function renderGame() {
           ? `
         <div class="table-slot apbn-slot">
           <div class="table-card-thumb apbn">
-            <img src="${COUP_ASSETS.apbn}" alt="Kartu APBN" onerror="this.remove()" />
+            ${assetImg(COUP_ASSETS.apbn, "Kartu APBN")}
             <span>APBN</span>
           </div>
           <div class="table-slot-text">
@@ -628,7 +781,6 @@ function renderGame() {
     </div>
   `;
 
-  // Lawan (grid kompak sampai 10 pemain)
   const oppHTML = opponents
     .map((id) => {
       const p = game.players[id];
@@ -642,7 +794,7 @@ function renderGame() {
         .map(
           () => `
           <span class="mini-card back" title="Kartu tertutup">
-            <img src="${COUP_ASSETS.cardBack}" alt="?" onerror="this.remove()" />
+            ${assetImg(COUP_ASSETS.cardBack, "?")}
             <span>?</span>
           </span>`
         )
@@ -653,7 +805,7 @@ function renderGame() {
           const info = ROLE_INFO[r];
           return `
             <span class="mini-card open" title="${escapeHtml(getRoleName(r))}">
-              ${info?.image ? `<img src="${info.image}" alt="${escapeHtml(getRoleName(r))}" onerror="this.remove()" />` : ""}
+              ${assetImg(info?.image, getRoleName(r))}
               <span>${escapeHtml(getRoleName(r).slice(0, 4))}</span>
             </span>`;
         })
@@ -685,7 +837,6 @@ function renderGame() {
     </div>
   `;
 
-  // Tangan saya
   const myHand = toArray(ctx.myPrivate.hand);
   const myRevealed = toArray(me?.revealed);
   const isChoosingLoss = game.phase === "choose_loss" && game.loss?.targetUid === ctx.uid;
@@ -777,6 +928,7 @@ function renderGame() {
     ${menuHTML}
   `;
 
+  bindMissingAssetGuards(root);
   updateCountdownDOM();
   bindDynamicEvents(game);
 }
@@ -799,7 +951,6 @@ function buildControlsHTML(game, me) {
     return `<p class="hint-small">Kamu sudah kalah — menonton sisa permainan.</p>`;
   }
 
-  // 1. Giliran sendiri
   if (game.phase === "turn_start" && game.turnUid === ctx.uid) {
     if (ctx.selectedTargetAction) {
       const act = ctx.selectedTargetAction;
@@ -896,7 +1047,6 @@ function buildControlsHTML(game, me) {
     `;
   }
 
-  // 2. Antek-Antek pilih kartu lawan (tertutup)
   if (game.phase === "antek_choose_other" && game.pending?.actorUid === ctx.uid) {
     const target = game.players[game.pending.targetUid];
     const count = Math.max(1, Number(target?.liveCount) || 2);
@@ -921,7 +1071,6 @@ function buildControlsHTML(game, me) {
     return `<p class="hint-small alert-text">Ketuk 1 kartumu di atas untuk diganti acak dari Deck.</p>`;
   }
 
-  // 3. Challenge window
   if (game.phase === "challenge_window") {
     const eligible = getChallengeResponders(game);
     if (eligible.includes(ctx.uid)) {
@@ -941,7 +1090,6 @@ function buildControlsHTML(game, me) {
     return `<p class="hint-small">Menunggu tuduhan pemain lain... ${getResponseProgressText(game)}</p>`;
   }
 
-  // 4. Block / Counter window
   if (game.phase === "block_window") {
     const eligible = getBlockResponders(game);
     if (eligible.includes(ctx.uid)) {
@@ -964,7 +1112,6 @@ function buildControlsHTML(game, me) {
     return `<p class="hint-small">Menunggu pemain memutuskan Counter... ${getResponseProgressText(game)}</p>`;
   }
 
-  // 5. Challenge Counter window
   if (game.phase === "challenge_block_window") {
     const eligible = getBlockChallengeResponders(game);
     if (eligible.includes(ctx.uid)) {
@@ -981,12 +1128,10 @@ function buildControlsHTML(game, me) {
     return `<p class="hint-small">Menunggu apakah Counter-mu dituduh... ${getResponseProgressText(game)}</p>`;
   }
 
-  // 6. Choose loss
   if (game.phase === "choose_loss" && game.loss?.targetUid === ctx.uid) {
     return `<p class="hint-small alert-text">Ketuk salah satu kartu tertutupmu di atas untuk dibuka.</p>`;
   }
 
-  // 7. Exchange pilih kartu
   if (game.phase === "exchange_choose" && game.pending?.actorUid === ctx.uid) {
     const pool = toArray(ctx.myPrivate.exchangePool);
     const keepCount = toArray(ctx.myPrivate.hand).length;
@@ -1014,7 +1159,6 @@ function buildControlsHTML(game, me) {
     `;
   }
 
-  // 8. Kepo
   if (game.phase === "examine_target_choose" && game.pending?.targetUid === ctx.uid) {
     return `<p class="hint-small alert-text">Ketuk 1 kartumu di atas untuk diperlihatkan ke Cepu.</p>`;
   }
